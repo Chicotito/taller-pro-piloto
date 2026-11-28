@@ -34,6 +34,8 @@ if "ticket_actual" not in st.session_state:
     st.session_state["ticket_actual"] = ""
 if "folio_actual" not in st.session_state:
     st.session_state["folio_actual"] = "V-01"
+if "ticket_meta" not in st.session_state:
+    st.session_state["ticket_meta"] = None
 
 
 def generar_ticket(datos: dict) -> str:
@@ -343,60 +345,115 @@ with tab_sp:
 # PESTAÑA 2: TICKET DE VENTA
 # ==========================================
 with tab_ticket:
-    st.subheader("Emisión de Ticket de Venta")
+    with st.container(border=True):
+        h_left, h_right = st.columns([4, 1])
+        with h_left:
+            st.subheader("Emisión de Ticket de Venta")
+            st.caption("Captura los datos del servicio o refacción para generar el comprobante y guardarlo.")
+        with h_right:
+            try:
+                st.image(LOGO_PATH, width=140)
+            except Exception:
+                pass
 
-    with st.form("form_ticket_venta"):
-        folio = st.text_input("Folio", value=st.session_state.get("folio_actual", "V-01"))
-        cliente = st.text_input("Cliente", value="Contado")
-        telefono = st.text_input("Teléfono", value="-")
-        unidad = st.text_input("Unidad", value="-")
-        no_economico = st.text_input("No. Económico", value="-")
-        concepto = st.text_input("Concepto", value="Servicio de refrigeración")
-        refrigerante = st.text_input("Refrigerante / Detalle", value="-")
-        cantidad = st.number_input("Cantidad", min_value=1, value=1, step=1)
-        precio_unitario = st.number_input("Precio unitario", min_value=0.0, value=0.0, step=50.0)
-        pago = st.selectbox("Método de pago", ["Efectivo", "Tarjeta", "Transferencia"])
-        estado = st.selectbox("Estado", ["Pagado", "Pendiente"])
-        enviar_ticket = st.form_submit_button("Generar ticket", type="primary")
+    col_form, col_prev = st.columns([3, 2], gap="large")
 
-    if enviar_ticket:
-        folio_limpio = folio.strip() or "V-01"
-        total = float(cantidad) * float(precio_unitario)
-        registro_vt = {
-            "Folio_Venta": folio_limpio,
-            "Fecha_Venta": dt.date.today().isoformat(),
-            "Cliente": cliente.strip() or "Contado",
-            "Telefono": telefono.strip() or "-",
-            "Vehiculo": unidad.strip() or "-",
-            "No_Economico": no_economico.strip() or "-",
-            "Concepto": concepto.strip() or "-",
-            "Refrigerante": refrigerante.strip() or "-",
-            "Cantidad": int(cantidad),
-            "Precio_Unitario": float(precio_unitario),
-            "Total": total,
-            "Metodo_Pago": pago,
-            "Estado_Pago": estado,
-            "Observaciones": "",
-        }
-        guardar_ventas(registro_vt)
-        st.session_state["ticket_actual"] = generar_ticket(registro_vt)
-        st.session_state["folio_actual"] = folio_limpio
-        st.success(f"Ticket `{folio_limpio}` generado y guardado.")
+    with col_form:
+        with st.form("form_ticket_venta"):
+            r1a, r1b, r1c = st.columns(3)
+            with r1a:
+                folio = st.text_input("Folio", value=st.session_state.get("folio_actual", "V-01"))
+            with r1b:
+                estado = st.selectbox("Estado", ["Pagado", "Pendiente"], index=0)
+            with r1c:
+                pago = st.selectbox("Método de pago", ["Efectivo", "Tarjeta", "Transferencia"], index=0)
 
-    if st.session_state.get("ticket_actual"):
-        st.divider()
-        try:
-            st.image(LOGO_PATH, width=220)
-        except Exception as e:
-            st.error(f"Error al cargar {LOGO_PATH}: {e}")
+            r2a, r2b = st.columns(2)
+            with r2a:
+                cliente = st.text_input("Cliente", value="Contado")
+            with r2b:
+                telefono = st.text_input("Teléfono", value="-")
 
-        st.code(st.session_state["ticket_actual"], language="text")
-        st.download_button(
-            label="Descargar ticket (.txt)",
-            data=st.session_state["ticket_actual"].encode("utf-8"),
-            file_name=f"ticket_{st.session_state.get('folio_actual', 'ticket')}.txt",
-            mime="text/plain",
-        )
+            r3a, r3b = st.columns(2)
+            with r3a:
+                unidad = st.text_input("Unidad", value="-")
+            with r3b:
+                no_economico = st.text_input("No. Económico", value="-")
+
+            r4a, r4b = st.columns(2)
+            with r4a:
+                concepto = st.text_input("Concepto", value="Servicio de refrigeración")
+            with r4b:
+                refrigerante = st.text_input("Refrigerante / Detalle", value="-")
+
+            r5a, r5b, r5c = st.columns(3)
+            with r5a:
+                cantidad = st.number_input("Cantidad", min_value=1, value=1, step=1)
+            with r5b:
+                precio_unitario = st.number_input("Precio unitario", min_value=0.0, value=0.0, step=50.0, format="%.2f")
+            with r5c:
+                total_preview = float(cantidad) * float(precio_unitario)
+                st.metric("Total calculado", f"${total_preview:,.2f}")
+
+            enviar_ticket = st.form_submit_button("Generar ticket", type="primary", width="stretch")
+
+        if enviar_ticket:
+            folio_limpio = folio.strip() or "V-01"
+            total = float(cantidad) * float(precio_unitario)
+            fecha_hoy = dt.date.today().isoformat()
+            registro_vt = {
+                "Folio_Venta": folio_limpio,
+                "Fecha_Venta": fecha_hoy,
+                "Cliente": cliente.strip() or "Contado",
+                "Telefono": telefono.strip() or "-",
+                "Vehiculo": unidad.strip() or "-",
+                "No_Economico": no_economico.strip() or "-",
+                "Concepto": concepto.strip() or "-",
+                "Refrigerante": refrigerante.strip() or "-",
+                "Cantidad": int(cantidad),
+                "Precio_Unitario": float(precio_unitario),
+                "Total": total,
+                "Metodo_Pago": pago,
+                "Estado_Pago": estado,
+                "Observaciones": "",
+            }
+            guardar_ventas(registro_vt)
+            st.session_state["ticket_actual"] = generar_ticket(registro_vt)
+            st.session_state["folio_actual"] = folio_limpio
+            st.session_state["ticket_meta"] = registro_vt
+            st.success(f"Ticket `{folio_limpio}` generado y guardado.")
+
+    with col_prev:
+        with st.container(border=True):
+            meta = st.session_state.get("ticket_meta")
+            if st.session_state.get("ticket_actual") and isinstance(meta, dict):
+                try:
+                    st.image(LOGO_PATH, width=160)
+                except Exception as e:
+                    st.error(f"Error al cargar {LOGO_PATH}: {e}")
+
+                st.markdown("**TALLER OLACHEA REFRIGERACIÓN**")
+                st.caption(f"Folio: **{meta.get('Folio_Venta', '-')}** | Fecha: {meta.get('Fecha_Venta', '-')}")
+                st.markdown(f"**Estado:** {meta.get('Estado_Pago', '-')} · **Pago:** {meta.get('Metodo_Pago', '-')}")
+                st.divider()
+                st.markdown(f"**Cliente:** {meta.get('Cliente', '-')} ({meta.get('Telefono', '-')})")
+                st.markdown(f"**Unidad:** {meta.get('Vehiculo', '-')} | **No. Eco:** {meta.get('No_Economico', '-')}")
+                st.divider()
+                st.markdown(
+                    f"**{meta.get('Concepto', '-')}** — {meta.get('Refrigerante', '-')}\n\n"
+                    f"Cantidad: `{meta.get('Cantidad', 1)}` × `${float(meta.get('Precio_Unitario', 0.0)):,.2f}`"
+                )
+                st.markdown(f"### TOTAL: ${float(meta.get('Total', 0.0)):,.2f}")
+
+                st.download_button(
+                    label="Descargar ticket (.txt)",
+                    data=st.session_state["ticket_actual"].encode("utf-8"),
+                    file_name=f"ticket_{st.session_state.get('folio_actual', 'ticket')}.txt",
+                    mime="text/plain",
+                    width="stretch",
+                )
+            else:
+                st.info("Genera un ticket en el formulario para ver aquí el comprobante con el logo y descargarlo.")
 
 
 # ==========================================
@@ -473,4 +530,322 @@ with tab_inv:
         st.session_state["df_inv"] = df_inv
     except Exception as e:
         st.warning(f"No se pudo leer inventario ({e}). Se iniciará tabla vacía.")
-        df
+        df_inv = pd.DataFrame(columns=COLS_INV)
+
+    total_skus = len(df_inv)
+    sin_stock = int((df_inv["Stock"] <= 0).sum()) if not df_inv.empty else 0
+    bajo_stock = int(((df_inv["Stock"] > 0) & (df_inv["Stock"] <= 3)).sum()) if not df_inv.empty else 0
+    val_costo = float((df_inv["Stock"] * df_inv["Costo"]).sum()) if not df_inv.empty else 0.0
+    val_venta = float((df_inv["Stock"] * df_inv["Precio Venta"]).sum()) if not df_inv.empty else 0.0
+
+    im1, im2, im3, im4, im5 = st.columns(5)
+    im1.metric("SKUs registrados", total_skus)
+    im2.metric("Sin stock (0)", sin_stock)
+    im3.metric("Stock bajo (<=3)", bajo_stock)
+    im4.metric("Valor inventario (Costo)", f"${val_costo:,.2f}")
+    im5.metric("Valor inventario (Venta)", f"${val_venta:,.2f}")
+
+    tab_i1, tab_i2, tab_i3, tab_i4, tab_i5 = st.tabs([
+        "Consultar / Editar",
+        "Registrar Producto",
+        "Carga Masiva Códigos",
+        "Eliminar Producto",
+        "Importar Excel / CSV",
+    ])
+
+    with tab_i1:
+        st.subheader("Consultar y Editar Inventario")
+        st.caption("Edita Stock, Costo o Precio Venta directo en la tabla (el Precio Venta se respeta tal como lo captures o ajustes según cliente).")
+
+        if df_inv.empty:
+            st.info("No hay productos registrados en el inventario.")
+        else:
+            familias_disp = ["Todas las Familias"] + sorted(
+                [str(f).strip() for f in df_inv["Familia"].unique() if str(f).strip()]
+            )
+            f1, f2, f3 = st.columns([2, 2, 1])
+            with f1:
+                fam_sel = st.selectbox("Filtrar por Familia", familias_disp, key="sb_filtro_familia")
+            with f2:
+                q_inv = st.text_input(
+                    "Buscar por Código, Producto o Familia",
+                    placeholder="Ej. R134A, Filtro, Compresor",
+                    key="txt_buscar_inv",
+                ).strip().lower()
+            with f3:
+                solo_criticos = st.checkbox("Solo stock <= 3", value=False, key="chk_stock_critico")
+
+            df_vista = df_inv.copy()
+            if fam_sel != "Todas las Familias":
+                df_vista = df_vista[df_vista["Familia"].str.upper() == fam_sel.upper()]
+            if solo_criticos:
+                df_vista = df_vista[df_vista["Stock"] <= 3]
+            if q_inv:
+                df_vista = df_vista[
+                    df_vista["Código"].str.lower().str.contains(q_inv, na=False)
+                    | df_vista["Producto"].str.lower().str.contains(q_inv, na=False)
+                    | df_vista["Familia"].str.lower().str.contains(q_inv, na=False)
+                ]
+
+            df_edit = st.data_editor(
+                df_vista.reset_index(drop=True),
+                column_config={
+                    "Código": st.column_config.TextColumn("Código / SKU", required=True),
+                    "Producto": st.column_config.TextColumn("Producto", required=True),
+                    "Familia": st.column_config.TextColumn("Familia / Línea", required=True),
+                    "Stock": st.column_config.NumberColumn("Stock", min_value=0.0, step=1.0, format="%.2f"),
+                    "Costo": st.column_config.NumberColumn("Costo ($)", min_value=0.0, format="$%,.2f"),
+                    "Precio Venta": st.column_config.NumberColumn("Precio Venta ($)", min_value=0.0, format="$%,.2f"),
+                },
+                width="stretch",
+                hide_index=True,
+                key="editor_inv",
+            )
+
+            p1, p2 = st.columns([2, 1])
+            with p1:
+                pwd_edit = st.text_input("Clave de modificación:", type="password", key="pwd_edit_inv")
+            with p2:
+                st.write("")
+                st.write("")
+                btn_guardar = st.button("Guardar cambios", type="primary", key="btn_guardar_inv_t1", width="stretch")
+
+            if btn_guardar:
+                if pwd_edit != ADMIN_PASSWORD:
+                    st.error("Clave incorrecta.")
+                else:
+                    edit_norm = normalizar_df_inv(df_edit)
+                    idx_mostrados = set(df_vista.index)
+                    df_no_mostrados = df_inv[~df_inv.index.isin(idx_mostrados)]
+                    df_merged = normalizar_df_inv(pd.concat([df_no_mostrados, edit_norm], ignore_index=True))
+
+                    validos = df_merged[
+                        (df_merged["Código"] != "")
+                        & (df_merged["Código"].str.lower() != "nan")
+                        & (~df_merged["Código"].str.startswith("#"))
+                    ]
+                    dups = validos["Código"].str.upper().value_counts()
+                    dups = dups[dups > 1].index.tolist()
+
+                    if dups:
+                        st.error(f"Código/SKU duplicado detectado: `{dups[0]}`. Corrígelo antes de guardar.")
+                    elif guardar_inventario(validos, FILE_INV):
+                        st.session_state["df_inv"] = validos
+                        st.success("Inventario actualizado y guardado.")
+                        st.rerun()
+
+            st.divider()
+            with st.expander("Ajustar Precios por Familia o Códigos (Con Clave)", expanded=False):
+                st.caption("Aplica un factor sobre Costo únicamente a las Familias o Códigos seleccionados.")
+                modo_regla = st.radio(
+                    "Aplicar por:",
+                    ["Familia", "Códigos (SKU)"],
+                    horizontal=True,
+                    key="rb_modo_regla_precio",
+                )
+                r1, r2 = st.columns([2, 1])
+                with r1:
+                    if modo_regla == "Familia":
+                        fams = sorted([str(f).strip() for f in df_inv["Familia"].unique() if str(f).strip()])
+                        objetivos = st.multiselect("Selecciona Familia(s):", options=fams, key="ms_fams_precio")
+                    else:
+                        skus = sorted([str(c).strip() for c in df_inv["Código"].unique() if str(c).strip()])
+                        objetivos = st.multiselect("Selecciona Código(s) / SKU:", options=skus, key="ms_skus_precio")
+                with r2:
+                    factor_pct = st.number_input(
+                        "Factor (ej. 1.60 = +60%)",
+                        min_value=0.10,
+                        max_value=10.00,
+                        value=1.60,
+                        step=0.05,
+                        format="%.2f",
+                        key="num_factor_precio",
+                    )
+                    solo_sin_precio = st.checkbox(
+                        "Solo si Precio Venta == $0.00",
+                        value=False,
+                        key="chk_solo_sin_precio",
+                    )
+
+                pwd_regla = st.text_input("Clave de autorización:", type="password", key="pwd_regla_precio")
+                if st.button("Aplicar factor de precio", type="primary", key="btn_aplicar_regla_precio"):
+                    if pwd_regla != ADMIN_PASSWORD:
+                        st.error("Clave incorrecta.")
+                    elif not objetivos:
+                        st.warning("Selecciona al menos una Familia o un Código.")
+                    else:
+                        df_upd = normalizar_df_inv(df_inv).copy()
+                        if modo_regla == "Familia":
+                            objetivos_up = {str(x).strip().upper() for x in objetivos}
+                            mascara = df_upd["Familia"].astype(str).str.strip().str.upper().isin(objetivos_up)
+                        else:
+                            objetivos_up = {str(x).strip().upper() for x in objetivos}
+                            mascara = df_upd["Código"].astype(str).str.strip().str.upper().isin(objetivos_up)
+
+                        if solo_sin_precio:
+                            mascara = mascara & (df_upd["Precio Venta"] <= 0)
+
+                        df_upd.loc[mascara, "Precio Venta"] = (df_upd.loc[mascara, "Costo"] * float(factor_pct)).round(2)
+
+                        if guardar_inventario(df_upd, FILE_INV):
+                            st.session_state["df_inv"] = df_upd
+                            st.success(f"Precio Venta actualizado en {int(mascara.sum())} artículo(s) con factor {factor_pct:.2f}.")
+                            st.rerun()
+
+    with tab_i2:
+        st.subheader("Registrar Producto Manualmente")
+        familias_sug = sorted([str(f).strip() for f in df_inv["Familia"].unique() if str(f).strip()]) if not df_inv.empty else []
+
+        with st.form("form_nuevo_prod", clear_on_submit=True):
+            n1, n2 = st.columns(2)
+            with n1:
+                n_codigo = st.text_input("Código / SKU *").strip().upper()
+                n_producto = st.text_input("Nombre del Producto *").strip()
+                n_familia = st.text_input(
+                    "Familia / Categoría",
+                    value="General",
+                    help="Familias existentes: " + (", ".join(familias_sug[:8]) if familias_sug else "General"),
+                ).strip()
+            with n2:
+                n_stock = st.number_input("Stock Inicial", min_value=0.0, step=1.0, value=0.0, format="%.2f")
+                n_costo = st.number_input("Costo de Compra ($)", min_value=0.0, step=10.0, value=0.0, format="%.2f")
+                n_precio = st.number_input("Precio de Venta ($)", min_value=0.0, step=10.0, value=0.0, format="%.2f")
+
+            pwd_nuevo = st.text_input("Clave de autorización:", type="password", key="pwd_nuevo_inv")
+            if st.form_submit_button("Guardar producto", type="primary"):
+                if pwd_nuevo != ADMIN_PASSWORD:
+                    st.error("Clave incorrecta.")
+                elif not n_codigo or not n_producto:
+                    st.error("Captura **Código / SKU** y **Nombre del Producto**.")
+                elif not df_inv.empty and (df_inv["Código"].str.upper() == n_codigo).any():
+                    st.error(f"El código `{n_codigo}` ya existe en el inventario.")
+                else:
+                    fila = pd.DataFrame([{
+                        "Código": n_codigo,
+                        "Producto": n_producto,
+                        "Familia": n_familia or "General",
+                        "Stock": float(n_stock),
+                        "Costo": float(n_costo),
+                        "Precio Venta": float(n_precio),
+                    }], columns=COLS_INV)
+                    df_act = normalizar_df_inv(pd.concat([df_inv, fila], ignore_index=True))
+                    if guardar_inventario(df_act, FILE_INV):
+                        st.session_state["df_inv"] = df_act
+                        st.success(f"Producto `{n_codigo}` — {n_producto} guardado.")
+                        st.rerun()
+
+    with tab_i3:
+        st.subheader("Carga Masiva de Códigos")
+        st.caption("Actualiza existentes por Código/SKU e inserta códigos nuevos sin borrar el resto del inventario.")
+
+        plantilla_csv = (
+            "Código,Producto,Familia,Stock,Costo,Precio Venta\n"
+            "SKU-001,Filtro Cabina A/C,Filtros,15,120.00,192.00\n"
+            "GAS-134A,Refrigerante R134a,Refrigerantes,8,1450.00,2320.00\n"
+        )
+        st.download_button(
+            "Descargar plantilla CSV",
+            plantilla_csv.encode("utf-8"),
+            "plantilla_inventario.csv",
+            "text/csv",
+            key="dl_plantilla_inv",
+        )
+
+        file_codigos = st.file_uploader(
+            "Selecciona archivo (.csv o .xlsx):",
+            type=["csv", "xlsx"],
+            key="uploader_codigos_custom",
+        )
+        if file_codigos is not None:
+            try:
+                df_subida = _leer_archivo_inv(file_codigos)
+                st.dataframe(df_subida.head(10), width="stretch", hide_index=True)
+
+                pwd_subida = st.text_input("Clave de autorización:", type="password", key="pwd_subida_codigos")
+                if st.button("Importar e integrar códigos", type="primary", key="btn_importar_inv"):
+                    if pwd_subida != ADMIN_PASSWORD:
+                        st.error("Clave incorrecta.")
+                    elif "Código" not in df_subida.columns:
+                        st.error("No se encontró columna de Código/SKU en el archivo.")
+                    else:
+                        for col_num in ["Stock", "Costo", "Precio Venta"]:
+                            if col_num in df_subida.columns:
+                                df_subida[col_num] = pd.to_numeric(
+                                    df_subida[col_num].astype(str).str.replace("$", "", regex=False).str.replace(",", "", regex=False).str.strip(),
+                                    errors="coerce",
+                                )
+                        if "Producto" not in df_subida.columns:
+                            df_subida["Producto"] = "Sin Nombre"
+                        if "Familia" not in df_subida.columns:
+                            df_subida["Familia"] = "General"
+
+                        df_subida["Código"] = df_subida["Código"].fillna("").astype(str).str.strip().str.upper()
+                        df_subida["Producto"] = df_subida["Producto"].fillna("Sin Nombre").astype(str).str.strip()
+                        df_subida["Familia"] = df_subida["Familia"].fillna("General").astype(str).str.strip()
+                        df_subida.loc[df_subida["Familia"] == "", "Familia"] = "General"
+                        df_subida = df_subida[df_subida["Código"] != ""].drop_duplicates(subset=["Código"], keep="last")
+
+                        base_idx = normalizar_df_inv(df_inv).drop_duplicates(subset=["Código"], keep="last").set_index("Código")
+                        sub_idx = df_subida.reindex(columns=[c for c in COLS_INV if c != "Código"]).assign(Código=df_subida["Código"]).set_index("Código")
+
+                        base_idx.update(sub_idx)
+                        nuevos = sub_idx[~sub_idx.index.isin(base_idx.index)]
+                        df_res = normalizar_df_inv(pd.concat([base_idx, nuevos]).reset_index())
+
+                        if guardar_inventario(df_res, FILE_INV):
+                            st.session_state["df_inv"] = df_res
+                            st.success(f"Integración completada ({len(sub_idx)} códigos procesados).")
+                            st.rerun()
+            except Exception as e:
+                st.error(f"Error al procesar archivo: {e}")
+
+    with tab_i4:
+        st.subheader("Eliminar Producto")
+        if df_inv.empty:
+            st.info("No hay productos para eliminar.")
+        else:
+            opciones = [f"{r['Código']} | {r['Producto']} (Stock: {r['Stock']})" for _, r in df_inv.iterrows()]
+            sel_borrar = st.selectbox("Selecciona producto a eliminar:", opciones, key="sb_borrar_prod_tab4")
+            pwd_borrar = st.text_input("Clave de autorización:", type="password", key="pwd_borrar_input_tab4")
+
+            if st.button("Eliminar producto", type="primary", key="btn_borrar_inv_t4"):
+                if pwd_borrar != ADMIN_PASSWORD:
+                    st.error("Clave incorrecta.")
+                else:
+                    cod_borrar = sel_borrar.split(" | ")[0].strip().upper()
+                    df_restante = normalizar_df_inv(
+                        df_inv[df_inv["Código"].astype(str).str.strip().str.upper() != cod_borrar]
+                    )
+                    if guardar_inventario(df_restante, FILE_INV):
+                        st.session_state["df_inv"] = df_restante
+                        st.success(f"Producto `{cod_borrar}` eliminado.")
+                        st.rerun()
+
+    with tab_i5:
+        st.subheader("Importar desde Excel / CSV (Reemplazo / Fusión por SKU)")
+        st.caption("Normaliza columnas automáticamente y conserva el último registro por Código/SKU.")
+        file_gen = st.file_uploader("Selecciona archivo (.csv o .xlsx):", type=["csv", "xlsx"], key="uploader_gen_almacen_tab5")
+
+        if file_gen is not None:
+            try:
+                df_gen = _leer_archivo_inv(file_gen)
+                st.dataframe(df_gen.head(10), width="stretch", hide_index=True)
+                pwd_gen = st.text_input("Clave de autorización:", type="password", key="pwd_carga_gen_t5")
+
+                if st.button("Fusionar al inventario", type="primary", key="btn_cargar_inv_t5"):
+                    if pwd_gen != ADMIN_PASSWORD:
+                        st.error("Clave incorrecta.")
+                    elif "Código" not in df_gen.columns:
+                        st.error("No se encontró columna de Código/SKU en el archivo.")
+                    else:
+                        df_gen_norm = normalizar_df_inv(df_gen)
+                        df_gen_norm = df_gen_norm[df_gen_norm["Código"] != ""]
+                        df_fusion = normalizar_df_inv(
+                            pd.concat([df_inv, df_gen_norm], ignore_index=True)
+                        ).drop_duplicates(subset=["Código"], keep="last")
+                        if guardar_inventario(df_fusion, FILE_INV):
+                            st.session_state["df_inv"] = df_fusion
+                            st.success("Inventario fusionado y guardado.")
+                            st.rerun()
+            except Exception as e:
+                st.error(f"Error al importar archivo: {e}")
