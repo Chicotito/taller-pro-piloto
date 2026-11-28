@@ -219,6 +219,54 @@ with tab_ticket:
             file_name=f"ticket_{st.session_state.get('folio_actual', 'ticket')}.txt",
             mime="text/plain",
         )
+
+
+# ==========================================
+# PESTAÑA 3: VENTAS (DÍA / MENSUAL)
+# ==========================================
+with tab_reporte:
+    st.subheader("Corte y Resumen de Ventas")
+    df_rep = normalizar_df_vt(cargar_ventas()).copy()
+    fechas_parseadas = pd.to_datetime(df_rep["Fecha_Venta"], errors="coerce")
+    df_rep["_fecha"] = fechas_parseadas.dt.date
+    df_rep["_mes"] = fechas_parseadas.dt.strftime("%Y-%m").fillna("")
+
+    col_f1, col_f2 = st.columns(2)
+    with col_f1:
+        dia_consulta = st.date_input("Día a consultar", value=dt.date.today())
+    with col_f2:
+        meses_disponibles = sorted([m for m in df_rep["_mes"].unique() if m], reverse=True)
+        mes_actual_str = dia_consulta.strftime("%Y-%m")
+        if mes_actual_str not in meses_disponibles:
+            meses_disponibles = [mes_actual_str] + meses_disponibles
+        mes_consulta = st.selectbox("Mes a consultar", options=meses_disponibles, index=0)
+
+    df_dia = df_rep[df_rep["_fecha"] == dia_consulta].drop(columns=["_fecha", "_mes"])
+    df_mes = df_rep[df_rep["_mes"] == mes_consulta].drop(columns=["_fecha", "_mes"])
+
+    total_dia = float(df_dia["Total"].sum()) if not df_dia.empty else 0.0
+    total_mes = float(df_mes["Total"].sum()) if not df_mes.empty else 0.0
+
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric(f"Venta del día ({dia_consulta.isoformat()})", f"${total_dia:,.2f}")
+    m2.metric("Tickets del día", len(df_dia))
+    m3.metric(f"Venta mensual ({mes_consulta})", f"${total_mes:,.2f}")
+    m4.metric("Tickets del mes", len(df_mes))
+
+    vista_modo = st.radio(
+        "Ver detalle de:",
+        ["Venta del día", "Venta mensual", "Todas las ventas"],
+        horizontal=True,
+    )
+
+    if vista_modo == "Venta del día":
+        df_tabla = df_dia
+    elif vista_modo == "Venta mensual":
+        df_tabla = df_mes
+    else:
+        df_tabla = df_rep.drop(columns=["_fecha", "_mes"])
+
+    st.dataframe(df_tabla, width="stretch", hide_index=True)
 # ==========================================
 # PESTAÑA 4: CONTROL DE INVENTARIO
 # ==========================================
