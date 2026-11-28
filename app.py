@@ -1,4 +1,5 @@
 import datetime as dt
+from pathlib import Path
 import pandas as pd
 import streamlit as st
 
@@ -24,8 +25,6 @@ from storage import (
 
 st.set_page_config(page_title="Taller Olachea - App", layout="wide")
 st.title("Taller Olachea — Sistema de Gestión")
-
-from pathlib import Path
 
 ADMIN_PASSWORD = st.secrets.get("ADMIN_PASSWORD", "1234") if hasattr(st, "secrets") else "1234"
 BASE_DIR = Path(__file__).resolve().parent
@@ -354,10 +353,8 @@ with tab_ticket:
             st.subheader("Emisión de Ticket de Venta")
             st.caption("Captura los datos del servicio o refacción para generar el comprobante y guardarlo.")
         with h_right:
-            try:
-                st.image(LOGO_PATH, width=140)
-            except Exception:
-                pass
+            if LOGO_PATH.exists():
+                st.image(LOGO_PATH.read_bytes(), width=140)
 
     col_form, col_prev = st.columns([3, 2], gap="large")
 
@@ -430,10 +427,10 @@ with tab_ticket:
         with st.container(border=True):
             meta = st.session_state.get("ticket_meta")
             if st.session_state.get("ticket_actual") and isinstance(meta, dict):
-                try:
-                    st.image(LOGO_PATH, width=160)
-                except Exception as e:
-                    st.error(f"Error al cargar {LOGO_PATH}: {e}")
+                if LOGO_PATH.exists():
+                    st.image(LOGO_PATH.read_bytes(), width=160)
+                else:
+                    st.warning(f"No se encontró el archivo en: {LOGO_PATH}")
 
                 st.markdown("**TALLER OLACHEA REFRIGERACIÓN**")
                 st.caption(f"Folio: **{meta.get('Folio_Venta', '-')}** | Fecha: {meta.get('Fecha_Venta', '-')}")
@@ -743,112 +740,3 @@ with tab_inv:
 
         plantilla_csv = (
             "Código,Producto,Familia,Stock,Costo,Precio Venta\n"
-            "SKU-001,Filtro Cabina A/C,Filtros,15,120.00,192.00\n"
-            "GAS-134A,Refrigerante R134a,Refrigerantes,8,1450.00,2320.00\n"
-        )
-        st.download_button(
-            "Descargar plantilla CSV",
-            plantilla_csv.encode("utf-8"),
-            "plantilla_inventario.csv",
-            "text/csv",
-            key="dl_plantilla_inv",
-        )
-
-        file_codigos = st.file_uploader(
-            "Selecciona archivo (.csv o .xlsx):",
-            type=["csv", "xlsx"],
-            key="uploader_codigos_custom",
-        )
-        if file_codigos is not None:
-            try:
-                df_subida = _leer_archivo_inv(file_codigos)
-                st.dataframe(df_subida.head(10), width="stretch", hide_index=True)
-
-                pwd_subida = st.text_input("Clave de autorización:", type="password", key="pwd_subida_codigos")
-                if st.button("Importar e integrar códigos", type="primary", key="btn_importar_inv"):
-                    if pwd_subida != ADMIN_PASSWORD:
-                        st.error("Clave incorrecta.")
-                    elif "Código" not in df_subida.columns:
-                        st.error("No se encontró columna de Código/SKU en el archivo.")
-                    else:
-                        for col_num in ["Stock", "Costo", "Precio Venta"]:
-                            if col_num in df_subida.columns:
-                                df_subida[col_num] = pd.to_numeric(
-                                    df_subida[col_num].astype(str).str.replace("$", "", regex=False).str.replace(",", "", regex=False).str.strip(),
-                                    errors="coerce",
-                                )
-                        if "Producto" not in df_subida.columns:
-                            df_subida["Producto"] = "Sin Nombre"
-                        if "Familia" not in df_subida.columns:
-                            df_subida["Familia"] = "General"
-
-                        df_subida["Código"] = df_subida["Código"].fillna("").astype(str).str.strip().str.upper()
-                        df_subida["Producto"] = df_subida["Producto"].fillna("Sin Nombre").astype(str).str.strip()
-                        df_subida["Familia"] = df_subida["Familia"].fillna("General").astype(str).str.strip()
-                        df_subida.loc[df_subida["Familia"] == "", "Familia"] = "General"
-                        df_subida = df_subida[df_subida["Código"] != ""].drop_duplicates(subset=["Código"], keep="last")
-
-                        base_idx = normalizar_df_inv(df_inv).drop_duplicates(subset=["Código"], keep="last").set_index("Código")
-                        sub_idx = df_subida.reindex(columns=[c for c in COLS_INV if c != "Código"]).assign(Código=df_subida["Código"]).set_index("Código")
-
-                        base_idx.update(sub_idx)
-                        nuevos = sub_idx[~sub_idx.index.isin(base_idx.index)]
-                        df_res = normalizar_df_inv(pd.concat([base_idx, nuevos]).reset_index())
-
-                        if guardar_inventario(df_res, FILE_INV):
-                            st.session_state["df_inv"] = df_res
-                            st.success(f"Integración completada ({len(sub_idx)} códigos procesados).")
-                            st.rerun()
-            except Exception as e:
-                st.error(f"Error al procesar archivo: {e}")
-
-    with tab_i4:
-        st.subheader("Eliminar Producto")
-        if df_inv.empty:
-            st.info("No hay productos para eliminar.")
-        else:
-            opciones = [f"{r['Código']} | {r['Producto']} (Stock: {r['Stock']})" for _, r in df_inv.iterrows()]
-            sel_borrar = st.selectbox("Selecciona producto a eliminar:", opciones, key="sb_borrar_prod_tab4")
-            pwd_borrar = st.text_input("Clave de autorización:", type="password", key="pwd_borrar_input_tab4")
-
-            if st.button("Eliminar producto", type="primary", key="btn_borrar_inv_t4"):
-                if pwd_borrar != ADMIN_PASSWORD:
-                    st.error("Clave incorrecta.")
-                else:
-                    cod_borrar = sel_borrar.split(" | ")[0].strip().upper()
-                    df_restante = normalizar_df_inv(
-                        df_inv[df_inv["Código"].astype(str).str.strip().str.upper() != cod_borrar]
-                    )
-                    if guardar_inventario(df_restante, FILE_INV):
-                        st.session_state["df_inv"] = df_restante
-                        st.success(f"Producto `{cod_borrar}` eliminado.")
-                        st.rerun()
-
-    with tab_i5:
-        st.subheader("Importar desde Excel / CSV (Reemplazo / Fusión por SKU)")
-        st.caption("Normaliza columnas automáticamente y conserva el último registro por Código/SKU.")
-        file_gen = st.file_uploader("Selecciona archivo (.csv o .xlsx):", type=["csv", "xlsx"], key="uploader_gen_almacen_tab5")
-
-        if file_gen is not None:
-            try:
-                df_gen = _leer_archivo_inv(file_gen)
-                st.dataframe(df_gen.head(10), width="stretch", hide_index=True)
-                pwd_gen = st.text_input("Clave de autorización:", type="password", key="pwd_carga_gen_t5")
-
-                if st.button("Fusionar al inventario", type="primary", key="btn_cargar_inv_t5"):
-                    if pwd_gen != ADMIN_PASSWORD:
-                        st.error("Clave incorrecta.")
-                    elif "Código" not in df_gen.columns:
-                        st.error("No se encontró columna de Código/SKU en el archivo.")
-                    else:
-                        df_gen_norm = normalizar_df_inv(df_gen)
-                        df_gen_norm = df_gen_norm[df_gen_norm["Código"] != ""]
-                        df_fusion = normalizar_df_inv(
-                            pd.concat([df_inv, df_gen_norm], ignore_index=True)
-                        ).drop_duplicates(subset=["Código"], keep="last")
-                        if guardar_inventario(df_fusion, FILE_INV):
-                            st.session_state["df_inv"] = df_fusion
-                            st.success("Inventario fusionado y guardado.")
-                            st.rerun()
-            except Exception as e:
-                st.error(f"Error al importar archivo: {e}")
