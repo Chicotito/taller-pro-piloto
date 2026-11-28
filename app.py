@@ -25,8 +25,11 @@ from storage import (
 st.set_page_config(page_title="Taller Olachea - App", layout="wide")
 st.title("Taller Olachea — Sistema de Gestión")
 
+from pathlib import Path
+
 ADMIN_PASSWORD = st.secrets.get("ADMIN_PASSWORD", "1234") if hasattr(st, "secrets") else "1234"
-LOGO_PATH = "logo_taller.png"
+BASE_DIR = Path(__file__).resolve().parent
+LOGO_PATH = BASE_DIR / "logo_taller.png"
 
 if "df_serv_prev" not in st.session_state:
     st.session_state["df_serv_prev"] = cargar_servicios_prev(FILE_SERV_PREV)
