@@ -740,3 +740,13 @@ with tab_inv:
 
         plantilla_csv = (
             "Código,Producto,Familia,Stock,Costo,Precio Venta\n"
+            "SKU-001,Filtro Cabina A/C,Filtros,15,120.00,192.00\n"
+            "GAS-134A,Refrigerante R134a,Refrigerantes,8,1450.00,2320.00\n"
+        )
+        st.download_button(
+            "Descargar plantilla CSV",
+            plantilla_csv.encode("utf-8"),
+            "plantilla_inventario.csv",
+            "text/csv",
+            key="dl_plantilla_inv",
+        )
