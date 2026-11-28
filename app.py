@@ -337,73 +337,12 @@ with tab_sp:
                     st.success(f"Guardado **{folio_final}** — No. Económico: `{str(no_eco)}`")
                     st.rerun()
 
-# ==========================================
-# PESTAÑA 2: TICKET DE VENTA
-# ==========================================
-with tab_ticket:
-    st.subheader("Emitir Ticket de Venta")
-    df_vt_actual = normalizar_df_vt(cargar_ventas())
-    folio_sugerido = siguiente_folio_vt(df_vt_actual)
-
-    with st.form("form_ticket_venta", clear_on_submit=True):
-        c1, c2 = st.columns(2)
-        with c1:
-            folio_venta = st.text_input("Folio", value=folio_sugerido)
-            fecha_venta = st.date_input("Fecha", value=dt.date.today())
-            cliente_vt = st.text_input("Cliente", placeholder="Ej. Transportes del Pacífico")
-            telefono_vt = st.text_input("Teléfono", placeholder="Ej. 6121234567")
-            vehiculo_vt = st.text_input("Unidad / Vehículo", placeholder="Ej. Freightliner M2")
-            no_eco_vt = st.text_input("No. Económico", placeholder="Ej. 005")
-        with c2:
-            concepto_vt = st.text_input("Concepto", placeholder="Ej. Carga refrigerante y revisión")
-            refrigerante_vt = st.text_input("Refrigerante", placeholder="Ej. R134a / R404A")
-            cantidad_vt = st.number_input("Cantidad", min_value=1, max_value=999, value=1, step=1)
-            precio_unit_vt = st.number_input("Precio Unitario ($)", min_value=0.0, value=0.0, step=50.0, format="%.2f")
-            metodo_pago = st.selectbox("Método de Pago", ["Efectivo", "Transferencia", "Tarjeta", "Crédito"])
-            estado_pago = st.selectbox("Estado", ["Pagado", "Pendiente", "Abono"])
-
-        obs_vt = st.text_input("Observaciones", placeholder="Opcional")
-        emitir = st.form_submit_button("Generar ticket de venta", type="primary")
-
-        if emitir:
-            df_vt_fresh = normalizar_df_vt(cargar_ventas())
-            folio_limpio = folio_venta.strip() or siguiente_folio_vt(df_vt_fresh)
-            total_calc = round(int(cantidad_vt) * float(precio_unit_vt), 2)
-            registro_vt = {
-                "Folio_Venta": folio_limpio,
-                "Folio_Referencia": "",
-                "Fecha_Venta": fecha_venta.isoformat(),
-                "Cliente": cliente_vt.strip(),
-                "Telefono": telefono_vt.strip(),
-                "Vehiculo": vehiculo_vt.strip(),
-                "No_Economico": str(no_eco_vt).strip(),
-                "Concepto": concepto_vt.strip(),
-                "Refrigerante": refrigerante_vt.strip(),
-                "Cantidad": int(cantidad_vt),
-                "Precio_Unitario": float(precio_unit_vt),
-                "Total": float(total_calc),
-                "Metodo_Pago": metodo_pago,
-                "Estado_Pago": estado_pago,
-                "Observaciones": obs_vt.strip(),
-            }
-
-            if _es_duplicado_reciente_vt(df_vt_fresh, registro_vt):
-                st.warning("Se detectó un envío duplicado idéntico al último registro; no se guardó una segunda copia.")
-            else:
-                df_vt_nuevo = normalizar_df_vt(
-                    pd.concat([df_vt_fresh, pd.DataFrame([registro_vt], columns=COLS_VT)], ignore_index=True)
-                )
-                guardar_ventas(df_vt_nuevo)
-                st.session_state["ticket_actual"] = generar_ticket(registro_vt)
-                st.session_state["folio_actual"] = folio_limpio
-                st.success(f"Ticket `{folio_limpio}` generado y guardado.")
-
-    if st.session_state["ticket_actual"]:
+if st.session_state["ticket_actual"]:
         st.divider()
         try:
-            st.image(LOGO_PATH, width=180)
-        except Exception:
-            st.caption(f"No se encontró `{LOGO_PATH}` en el repositorio.")
+            st.image("logo_taller.png", width=220)
+        except Exception as e:
+            st.error(f"Error al cargar logo_taller.png: {e}")
 
         st.code(st.session_state["ticket_actual"], language="text")
         st.download_button(
@@ -412,7 +351,6 @@ with tab_ticket:
             file_name=f"ticket_{st.session_state['folio_actual']}.txt",
             mime="text/plain",
         )
-
 # ==========================================
 # PESTAÑA 3: VENTAS (DÍA / MENSUAL)
 # ==========================================
